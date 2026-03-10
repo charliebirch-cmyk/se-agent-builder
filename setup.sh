@@ -1,10 +1,9 @@
 #!/bin/bash
 # One-time setup for se-agent-builder.
-# Run after cloning:  bash scripts/setup.sh
+# Run after cloning:  bash setup.sh
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_DIR="$(dirname "$SCRIPT_DIR")"
+REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 MCP_CORE="$(dirname "$REPO_DIR")/relevance-mcp-core"
 
 echo "=== se-agent-builder setup ==="
@@ -76,12 +75,63 @@ with open(sys.argv[6], 'w') as f:
   echo "[ok] Created projects.json"
 fi
 
+# --- Configure .mcp.json ---
+MCP_JSON="$REPO_DIR/.mcp.json"
+
+if [ -f "$MCP_JSON" ]; then
+  echo "[ok] .mcp.json already exists — skipping"
+else
+  # Read credentials from projects.json
+  ACTIVE_PROJECT="$(python3 -c "
+import json
+with open('$PROJECTS_JSON') as f:
+    d = json.load(f)
+ap = d['activeProject']
+p = d['projects'][ap]
+print(p['region'])
+print(p['project'])
+print(p['apiKey'])
+")"
+
+  MCP_REGION="$(echo "$ACTIVE_PROJECT" | sed -n '1p')"
+  MCP_PROJECT="$(echo "$ACTIVE_PROJECT" | sed -n '2p')"
+  MCP_API_KEY="$(echo "$ACTIVE_PROJECT" | sed -n '3p')"
+
+  python3 -c "
+import json, sys
+d = {
+    'mcpServers': {
+        'relevance-ai': {
+            'type': 'stdio',
+            'command': 'node',
+            'args': [sys.argv[1] + '/dist/index.js'],
+            'env': {
+                'US_RELEVANCE_REGION': sys.argv[2],
+                'US_RELEVANCE_PROJECT': sys.argv[3],
+                'US_RELEVANCE_API_KEY': sys.argv[4],
+                'RELEVANCE_PROJECTS_FILE': sys.argv[5]
+            }
+        }
+    }
+}
+with open(sys.argv[6], 'w') as f:
+    json.dump(d, f, indent=2)
+    f.write('\n')
+" "$MCP_CORE" "$MCP_REGION" "$MCP_PROJECT" "$MCP_API_KEY" "$PROJECTS_JSON" "$MCP_JSON"
+
+  echo "[ok] Created .mcp.json"
+fi
+
 # --- Configure statusline ---
-STATUSLINE="$SCRIPT_DIR/statusline.sh"
+STATUSLINE="$REPO_DIR/scripts/statusline.sh"
 SETTINGS="$HOME/.claude/settings.json"
 STATUSLINE_CMD="bash $STATUSLINE"
 
-chmod +x "$STATUSLINE"
+if [ -f "$STATUSLINE" ]; then
+  chmod +x "$STATUSLINE"
+else
+  echo "WARNING: statusline.sh not found at $STATUSLINE — skipping statusline setup"
+fi
 mkdir -p "$HOME/.claude"
 
 if [ -f "$SETTINGS" ]; then
