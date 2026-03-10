@@ -1,9 +1,7 @@
 #!/bin/bash
 # Statusline for Claude Code — shows active Relevance AI project + model
-# Works for any user; resolves paths dynamically.
-
-CS="$HOME/.claude/settings.json"
-SF="/tmp/relevance-mcp-session-${PPID}"
+# Uses per-terminal session state (PPID-keyed) for project isolation.
+# Falls back to projects.json if no session file exists.
 
 # Read JSON input from stdin
 INPUT=$(cat)
@@ -11,36 +9,38 @@ INPUT=$(cat)
 # Extract the project directory from the JSON input
 PROJECT_DIR=$(echo "$INPUT" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('workspace', {}).get('project_dir', ''))" 2>/dev/null)
 
-# Locate projects.json in this repo
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_DIR="$(dirname "$SCRIPT_DIR")"
-PJ="$REPO_DIR/projects.json"
+# Look for projects.json in the workspace directory
+PJ="$PROJECT_DIR/projects.json"
 
-# Only show the Relevance project name when inside this project folder
-if [[ "$PROJECT_DIR" == "$REPO_DIR" || "$PROJECT_DIR" == "$REPO_DIR/" ]]; then
-  # Prefer per-session file (written by MCP server), fall back to projects.json
-  if [ -f "$SF" ]; then
-    NAME=$(cat "$SF" 2>/dev/null)
-  elif [ -f "$PJ" ]; then
-    NAME=$(python3 -c "
+if [ -f "$PJ" ]; then
+  # Determine active project key: session file first, then projects.json
+  SESSION_FILE="/tmp/relevance-sessions/session-${PPID}.json"
+  if [ -f "$SESSION_FILE" ]; then
+    ACTIVE_KEY=$(python3 -c "import json; print(json.load(open('$SESSION_FILE')).get('activeProject',''))" 2>/dev/null)
+  fi
+  if [ -z "$ACTIVE_KEY" ]; then
+    ACTIVE_KEY=$(python3 -c "import json; print(json.load(open('$PJ')).get('activeProject',''))" 2>/dev/null)
+  fi
+
+  # Look up the display name from projects.json
+  NAME=$(python3 -c "
 import json, sys
 d = json.load(open(sys.argv[1]))
-key = d.get('activeProject', '')
+key = sys.argv[2]
 name = d.get('projects', {}).get(key, {}).get('name', key)
 print(name)
-" "$PJ" 2>/dev/null)
-  fi
+" "$PJ" "$ACTIVE_KEY" 2>/dev/null)
 else
+  # No projects.json — just show the directory name
   NAME=$(basename "$PROJECT_DIR")
 fi
 
-if [ -f "$CS" ]; then
-  MODEL=$(python3 -c "
-import json, sys
-d = json.load(open(sys.argv[1]))
-print(d.get('model', 'unknown'))
-" "$CS" 2>/dev/null)
-fi
+MODEL=$(echo "$INPUT" | python3 -c "
+import json,sys
+d=json.load(sys.stdin)
+m=d.get('model', 'unknown')
+print(m.get('display_name', m.get('id', 'unknown')) if isinstance(m, dict) else m)
+" 2>/dev/null)
 
 if [ -n "$NAME" ]; then
   printf "\033[38;5;214m⚡ %s\033[0m " "$NAME"
