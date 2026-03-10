@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "relevance-ai": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/path/to/relevance-mcp-core/dist/index.js"],
+      "env": {
+        "US_RELEVANCE_REGION": "your-region-id",
+        "US_RELEVANCE_PROJECT": "your-project-uuid",
+        "US_RELEVANCE_API_KEY": "sk-your-api-key",
+        "RELEVANCE_PROJECTS_FILE": "/path/to/se-agent-builder/projects.json"
+      }
+    }
+  }
+}
