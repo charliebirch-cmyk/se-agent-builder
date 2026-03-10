@@ -1,0 +1,11 @@
+{
+  "activeProject": "my-project",
+  "projects": {
+    "my-project": {
+      "name": "My Project",
+      "region": "f1db6c",
+      "project": "your-project-id",
+      "apiKey": "sk-your-api-key"
+    }
+  }
+}
