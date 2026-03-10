@@ -1,0 +1,23 @@
+{
+  "activeProject": "internal",
+  "projects": {
+    "internal": {
+      "name": "Internal Dev",
+      "region": "f1db6c",
+      "project": "your-project-id",
+      "apiKey": "sk-your-api-key"
+    },
+    "acme-prod": {
+      "name": "Acme Corp Production",
+      "region": "bcbe5a",
+      "project": "client-project-id",
+      "apiKey": "sk-client-api-key"
+    },
+    "acme-staging": {
+      "name": "Acme Corp Staging",
+      "region": "f1db6c",
+      "project": "client-staging-id",
+      "apiKey": "sk-client-staging-key"
+    }
+  }
+}
